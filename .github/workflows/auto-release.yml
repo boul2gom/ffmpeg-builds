@@ -63,7 +63,11 @@ jobs:
         # Linux builds need at least the glibc they were built with: an old system runs everywhere
         include:
           - { target: linux-x64, build: ubuntu-latest, test: ubuntu-latest, container: 'ubuntu:22.04' }
-          - { target: linux-x86, build: ubuntu-latest, test: ubuntu-latest, container: 'ubuntu:22.04' }
+          # Docker refuses the network calls of 32-bit programs by default
+          - target: linux-x86
+            build: ubuntu-latest
+            test: ubuntu-latest
+            container: { image: 'ubuntu:22.04', options: --security-opt seccomp=unconfined }
           - { target: linux-arm64, build: ubuntu-24.04-arm, test: ubuntu-24.04-arm, container: 'ubuntu:22.04' }
           - { target: osx-x64, build: macos-latest, test: macos-26-intel }
           - { target: osx-arm64, build: macos-latest, test: macos-latest }
