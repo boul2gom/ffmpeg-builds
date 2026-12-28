@@ -10,3 +10,8 @@ set(VCPKG_CXX_FLAGS "-msse2")
 if(PORT STREQUAL "x264")
   set(VCPKG_MAKE_BUILD_TRIPLET "--host=i686-linux-gnu")
 endif()
+
+# libass only needs the main library
+if(PORT STREQUAL "harfbuzz")
+  set(VCPKG_MESON_CONFIGURE_OPTIONS -Dutilities=disabled -Dsubset=disabled -Draster=disabled -Dvector=disabled -Dgpu=disabled)
+endif()

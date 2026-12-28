@@ -29,9 +29,10 @@ jobs:
     name: ✅ Check for a newer version
     runs-on: ubuntu-latest
     outputs:
-      build: ${{ steps.check.outputs.build }}
+      release: ${{ steps.check.outputs.release }}
       version: ${{ steps.check.outputs.version }}
       vcpkg: ${{ steps.check.outputs.vcpkg }}
+      mingw: ${{ steps.check.outputs.mingw }}
 
     steps:
       - name: 🔍 Compare vcpkg with the latest release
@@ -47,16 +48,18 @@ jobs:
           released=$(gh release view --json tagName --jq .tagName)
           echo "vcpkg has $version, the latest release is $released"
 
-          build=true
+          # Without a new version, the build only keeps the cache of the libraries up to date
+          release=true
           if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] && [ "v$version" = "$released" ]; then
-            build=false
+            release=false
           fi
-          printf '%s\n' "build=$build" "version=$version" "vcpkg=$vcpkg" >> "$GITHUB_OUTPUT"
+          mingw=$(gh api repos/mstorsjo/llvm-mingw/releases/latest \
+            --jq '.assets[] | select(.name | test("-ucrt-ubuntu-.*-x86_64")) | .browser_download_url' | grep .)
+          printf '%s\n' "release=$release" "version=$version" "vcpkg=$vcpkg" "mingw=$mingw" >> "$GITHUB_OUTPUT"
 
   build:
     name: 📦 Build ${{ matrix.target }}
     needs: check
-    if: needs.check.outputs.build == 'true'
     strategy: &targets
       fail-fast: false
       matrix:
@@ -71,9 +74,10 @@ jobs:
           - { target: linux-arm64, build: ubuntu-24.04-arm, test: ubuntu-24.04-arm, container: 'ubuntu:22.04' }
           - { target: osx-x64, build: macos-latest, test: macos-26-intel }
           - { target: osx-arm64, build: macos-latest, test: macos-latest }
-          - { target: windows-x64, build: windows-latest, test: windows-latest }
-          - { target: windows-x86, build: windows-latest, test: windows-latest }
-          - { target: windows-arm64, build: windows-latest, test: windows-11-arm }
+          # Several times faster to build on Linux than on Windows
+          - { target: windows-x64, build: ubuntu-latest, test: windows-latest, container: 'ubuntu:22.04' }
+          - { target: windows-x86, build: ubuntu-latest, test: windows-latest, container: 'ubuntu:22.04' }
+          - { target: windows-arm64, build: ubuntu-latest, test: windows-11-arm, container: 'ubuntu:22.04' }
     runs-on: ${{ matrix.build }}
     container: ${{ matrix.container }}
 
@@ -91,10 +95,17 @@ jobs:
           path: vcpkg
 
       - name: 📌 Install dependencies
-        if: runner.os != 'Windows'
-        run: self/install-deps.sh "${TARGET#*-}"
+        run: self/install-deps.sh "$TARGET"
         env:
           TARGET: ${{ matrix.target }}
+          MINGW: ${{ needs.check.outputs.mingw }}
+
+      - name: 📥 Restore the libraries
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: cache
+          key: vcpkg-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: vcpkg-${{ matrix.target }}-
 
       - name: 🏗️ Build ffmpeg
         env:
@@ -102,14 +113,33 @@ jobs:
           # Only the libraries built by vcpkg, never the ones of the system
           PKG_CONFIG_LIBDIR: ''
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            vcpkg/bootstrap-vcpkg.bat -disableMetrics
-          else
-            vcpkg/bootstrap-vcpkg.sh -disableMetrics
-          fi
+          mkdir -p cache
+          touch started
+          export VCPKG_DEFAULT_BINARY_CACHE="$PWD/cache"
+          vcpkg/bootstrap-vcpkg.sh -disableMetrics
           triplet=${TARGET#*-}-${TARGET%-*}
           vcpkg/vcpkg install --triplet "$triplet" --overlay-triplets self/triplets --x-manifest-root self
           mv "self/vcpkg_installed/$triplet/tools/ffmpeg" output
+
+      - name: 🧹 Remove the old libraries
+        id: libraries
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -n "$(find cache -name '*.zip' -newer started)" ]; then
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+          # After a failure, the list of the libraries is not complete: keeps them all
+          if [ -d output ]; then
+            find self/vcpkg_installed/vcpkg -type f -exec sed -n 's/^Abi: //p' {} + | sort -u > used
+            find cache -name '*.zip' | { grep -vFf used || true; } | xargs rm -f
+          fi
+
+      - name: 📤 Save the libraries
+        if: ${{ !cancelled() && steps.libraries.outputs.new == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: cache
+          key: vcpkg-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 📤 Upload build logs
         if: failure()
@@ -129,11 +159,11 @@ jobs:
     name: 🧪 Test ${{ matrix.target }}
     needs: [check, build]
     # Also when a target does not build, to test the others. The release needs them all
-    if: ${{ !cancelled() && needs.check.outputs.build == 'true' }}
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
     # On another machine than the build, without its tools and libraries
     strategy: *targets
     runs-on: ${{ matrix.test }}
-    container: ${{ matrix.container }}
+    container: ${{ startsWith(matrix.target, 'linux') && matrix.container || '' }}
 
     steps:
       - name: 📁 Check out the repository
@@ -168,7 +198,7 @@ jobs:
   release:
     name: 🚀 Release
     needs: [check, test]
-    if: github.event_name != 'pull_request' && !inputs.dry_run
+    if: github.event_name != 'pull_request' && !inputs.dry_run && needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write

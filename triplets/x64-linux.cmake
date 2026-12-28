@@ -3,3 +3,8 @@ set(VCPKG_CRT_LINKAGE dynamic)
 set(VCPKG_LIBRARY_LINKAGE static)
 set(VCPKG_CMAKE_SYSTEM_NAME Linux)
 set(VCPKG_BUILD_TYPE release)
+
+# libass only needs the main library
+if(PORT STREQUAL "harfbuzz")
+  set(VCPKG_MESON_CONFIGURE_OPTIONS -Dutilities=disabled -Dsubset=disabled -Draster=disabled -Dvector=disabled -Dgpu=disabled)
+endif()

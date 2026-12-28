@@ -5,3 +5,8 @@ set(VCPKG_CMAKE_SYSTEM_NAME Darwin)
 set(VCPKG_OSX_ARCHITECTURES x86_64)
 set(VCPKG_OSX_DEPLOYMENT_TARGET "10.13")
 set(VCPKG_BUILD_TYPE release)
+
+# libass only needs the main library
+if(PORT STREQUAL "harfbuzz")
+  set(VCPKG_MESON_CONFIGURE_OPTIONS -Dutilities=disabled -Dsubset=disabled -Draster=disabled -Dvector=disabled -Dgpu=disabled)
+endif()
