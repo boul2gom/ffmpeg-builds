@@ -124,6 +124,8 @@ jobs:
   test:
     name: 🧪 Test ${{ matrix.target }}
     needs: [check, build]
+    # Also when a target does not build, to test the others. The release needs them all
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' }}
     # On another machine than the build, without its tools and libraries
     strategy: *targets
     runs-on: ${{ matrix.test }}
