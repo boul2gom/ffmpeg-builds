@@ -3,6 +3,10 @@ set(VCPKG_CRT_LINKAGE dynamic)
 set(VCPKG_LIBRARY_LINKAGE static)
 set(VCPKG_CMAKE_SYSTEM_NAME Linux)
 set(VCPKG_BUILD_TYPE release)
-# The assembly code of x264 needs it: only processors from before 2005 or so lack it
+# Every x86 processor since 2005 or so has it
 set(VCPKG_C_FLAGS "-msse2")
 set(VCPKG_CXX_FLAGS "-msse2")
+# Otherwise x264 looks at the machine that builds it, and assembles 64-bit code
+if(PORT STREQUAL "x264")
+  set(VCPKG_MAKE_BUILD_TRIPLET "--host=i686-linux-gnu")
+endif()
