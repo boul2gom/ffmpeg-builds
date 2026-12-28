@@ -144,10 +144,15 @@ jobs:
       - name: 📌 Install the system libraries
         if: runner.os == 'Linux'
         run: |
-          dpkg --add-architecture i386
+          packages=(ca-certificates libstdc++6)
+          if [ "$TARGET" = linux-x86 ]; then
+            dpkg --add-architecture i386
+            packages=(ca-certificates libstdc++6:i386)
+          fi
           apt-get update
-          apt-get install --yes --no-install-recommends ca-certificates \
-            ${{ matrix.target == 'linux-x86' && 'libc6:i386 libstdc++6:i386' || 'libstdc++6' }}
+          apt-get install --yes --no-install-recommends "${packages[@]}"
+        env:
+          TARGET: ${{ matrix.target }}
 
       - name: 🧪 Run ffmpeg
         env:
