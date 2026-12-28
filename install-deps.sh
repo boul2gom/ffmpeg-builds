@@ -12,7 +12,7 @@ packages=(
   libltdl-dev libtool nasm pkg-config python3 python3-venv unzip zip
 )
 if [ "$1" = x86 ]; then
-  packages+=(g++-12-multilib)
+  packages+=(g++-multilib g++-12-multilib)
 fi
 
 export DEBIAN_FRONTEND=noninteractive
