@@ -1,9 +1,10 @@
-name: Github CI - Automatic weekly release
+name: Github CI - Automatic release
 
 on:
-  schedule:
-    # Not on the hour, when GitHub delays or drops scheduled runs
-    - cron: '23 3 * * 1,4'
+  # Sent by ffmpeg-builds.yml of boul2gom/yt-dlp. No schedule here: GitHub stops
+  # the scheduled workflows of a public repository after 60 days without activity
+  repository_dispatch:
+    types: [build]
   # Builds even when the version is already released, and then replaces its files
   workflow_dispatch:
     inputs:
@@ -47,7 +48,7 @@ jobs:
           echo "vcpkg has $version, the latest release is $released"
 
           build=true
-          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "v$version" = "$released" ]; then
+          if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] && [ "v$version" = "$released" ]; then
             build=false
           fi
           printf '%s\n' "build=$build" "version=$version" "vcpkg=$vcpkg" >> "$GITHUB_OUTPUT"

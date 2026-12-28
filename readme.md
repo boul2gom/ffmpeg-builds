@@ -19,8 +19,8 @@ Linux builds are made on Ubuntu 22.04: they need glibc 2.35 or later (Debian 12,
 
 ### How it works
 
-Twice a week, the [workflow](.github/workflows/auto-release.yml) compares the FFmpeg version of [vcpkg](https://github.com/microsoft/vcpkg) with the latest release.
-When it is a new one, it builds each target, runs it on a clean machine ([`test.sh`](test.sh)), then publishes a release if they all work.
+Twice a week, [yt-dlp](https://github.com/boul2gom/yt-dlp) compares the FFmpeg version of [vcpkg](https://github.com/microsoft/vcpkg) with the latest release.
+When it is a new one, it starts the [workflow](.github/workflows/auto-release.yml), which builds each target, runs it on a clean machine ([`test.sh`](test.sh)), then publishes a release if they all work.
 
 The enabled FFmpeg features are listed in the [manifest file](vcpkg.json), and the target settings are in [`triplets`](triplets).
 To rebuild the current version, start the workflow by hand; its dry run publishes nothing.
