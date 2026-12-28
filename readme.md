@@ -7,16 +7,23 @@
 📦 **ffmpeg-builds** is an automation workflow that produces static builds of [FFmpeg](https://ffmpeg.org) for an array of different platforms.
 You can find ready to download assets for each target in the [releases](https://github.com/boul2gom/ffmpeg-builds/releases) of this repository.
 
-### Currently supported targets:
+### Supported targets
 
-|                            | Windows | Linux | macOS |
+| Architecture               | Windows | Linux | macOS |
 | -------------------------- | ------- | ----- | ----- |
 | `arm64` / `aarch64`        | ✅      | ✅    | ✅    |
 | `x64` / `x86_64` / `amd64` | ✅      | ✅    | ✅    |
 | `x86` / `i386`             | ✅      | ✅    | ❌    |
 
-Builds are performed using [vcpkg](https://github.com/microsoft/vcpkg).
-For a list of enabled FFmpeg features, see the [manifest file](vcpkg.json).
+Linux builds are made on Ubuntu 22.04: they need glibc 2.35 or later (Debian 12, Ubuntu 22.04 and newer).
+
+### How it works
+
+Twice a week, the [workflow](.github/workflows/auto-release.yml) compares the FFmpeg version of [vcpkg](https://github.com/microsoft/vcpkg) with the latest release.
+When it is a new one, it builds each target, runs it on a clean machine ([`test.sh`](test.sh)), then publishes a release if they all work.
+
+The enabled FFmpeg features are listed in the [manifest file](vcpkg.json), and the target settings are in [`triplets`](triplets).
+To rebuild the current version, start the workflow by hand; its dry run publishes nothing.
 
 ### Download
 
@@ -28,3 +35,10 @@ To programmatically fetch a specific release, use the following URL pattern:
 ```
 https://github.com/boul2gom/ffmpeg-builds/releases/download/${VERSION}/ffmpeg-${OS}-${ARCH}.zip
 ```
+
+`${OS}` is `windows`, `linux` or `osx`, and `${ARCH}` is `arm64`, `x64` or `x86`.
+
+### License
+
+The scripts of this repository are under the [MIT license](license.txt), and started as a fork of [Tyrrrz/FFmpegBin](https://github.com/Tyrrrz/FFmpegBin).
+The FFmpeg builds include GPL libraries such as x264 and x265: they are under the [GPL v3](https://www.gnu.org/licenses/gpl-3.0.html).

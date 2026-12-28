@@ -1,0 +1,34 @@
+name: Probe
+on:
+  push:
+    branches: [rework]
+jobs:
+  published:
+    name: Published ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, os: ubuntu-latest, container: 'ubuntu:22.04' }
+          - { target: linux-x86, os: ubuntu-latest, container: 'ubuntu:22.04' }
+          - { target: linux-arm64, os: ubuntu-24.04-arm, container: 'ubuntu:22.04' }
+          - { target: osx-x64, os: macos-26-intel }
+          - { target: osx-arm64, os: macos-latest }
+          - { target: windows-x64, os: windows-latest }
+          - { target: windows-x86, os: windows-latest }
+          - { target: windows-arm64, os: windows-11-arm }
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: runner.os == 'Linux'
+        run: |
+          dpkg --add-architecture i386
+          apt-get update
+          apt-get install --yes --no-install-recommends curl unzip ca-certificates \
+            ${{ matrix.target == 'linux-x86' && 'libc6:i386 libstdc++6:i386' || 'libstdc++6' }}
+      - run: |
+          curl -fsSL -o f.zip https://github.com/boul2gom/ffmpeg-builds/releases/download/v9.0.2/ffmpeg-${{ matrix.target }}.zip
+          unzip f.zip -d output && chmod +x output/*
+          ./test.sh output/ffmpeg* 9.0.2

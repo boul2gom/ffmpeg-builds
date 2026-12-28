@@ -3,14 +3,11 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "daily"
-      time: "09:00"
-      timezone: "Europe/Paris"
-    reviewers:
-      - "boul2gom"
+      interval: "monthly"
+    groups:
+      actions:
+        patterns: ["*"]
     assignees:
       - "boul2gom"
     commit-message:
       prefix: "🔌 [Github Actions] "
-    target-branch: "develop"
-    rebase-strategy: "auto"
