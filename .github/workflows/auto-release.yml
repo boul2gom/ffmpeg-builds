@@ -29,7 +29,7 @@ jobs:
     name: ✅ Check for a newer version
     runs-on: ubuntu-latest
     outputs:
-      release: ${{ steps.check.outputs.release }}
+      build: ${{ steps.check.outputs.build }}
       version: ${{ steps.check.outputs.version }}
       vcpkg: ${{ steps.check.outputs.vcpkg }}
       mingw: ${{ steps.check.outputs.mingw }}
@@ -48,18 +48,18 @@ jobs:
           released=$(gh release view --json tagName --jq .tagName)
           echo "vcpkg has $version, the latest release is $released"
 
-          # Without a new version, the build only keeps the cache of the libraries up to date
-          release=true
+          build=true
           if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] && [ "v$version" = "$released" ]; then
-            release=false
+            build=false
           fi
           mingw=$(gh api repos/mstorsjo/llvm-mingw/releases/latest \
             --jq '.assets[] | select(.name | test("-ucrt-ubuntu-.*-x86_64")) | .browser_download_url' | grep .)
-          printf '%s\n' "release=$release" "version=$version" "vcpkg=$vcpkg" "mingw=$mingw" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "build=$build" "version=$version" "vcpkg=$vcpkg" "mingw=$mingw" >> "$GITHUB_OUTPUT"
 
   build:
     name: 📦 Build ${{ matrix.target }}
     needs: check
+    if: needs.check.outputs.build == 'true'
     strategy: &targets
       fail-fast: false
       matrix:
@@ -159,7 +159,7 @@ jobs:
     name: 🧪 Test ${{ matrix.target }}
     needs: [check, build]
     # Also when a target does not build, to test the others. The release needs them all
-    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' }}
     # On another machine than the build, without its tools and libraries
     strategy: *targets
     runs-on: ${{ matrix.test }}
@@ -198,7 +198,7 @@ jobs:
   release:
     name: 🚀 Release
     needs: [check, test]
-    if: github.event_name != 'pull_request' && !inputs.dry_run && needs.check.outputs.release == 'true'
+    if: github.event_name != 'pull_request' && !inputs.dry_run
     runs-on: ubuntu-latest
     permissions:
       contents: write
