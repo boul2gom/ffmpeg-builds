@@ -7,10 +7,7 @@
       "default-features": false,
       "features": [
         "ffmpeg",
-        {
-          "name": "aom",
-          "platform": "!(windows & x86)"
-        },
+        "aom",
         {
           "name": "amf",
           "platform": "!osx"
@@ -44,10 +41,7 @@
         "vpx",
         "webp",
         "x264",
-        {
-          "name": "x265",
-          "platform": "!(windows & arm64)"
-        },
+        "x265",
         "xml2",
         "zlib"
       ]
